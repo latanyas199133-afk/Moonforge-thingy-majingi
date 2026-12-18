@@ -9,7 +9,8 @@ A tiny browser-based music studio for making original instrumental electronic lo
 - Generate a fresh loop, regenerate drums or melody independently, or edit every step yourself
 - Mute individual tracks
 - Save and reload patterns as portable JSON files
-- Play in the browser and export a four-bar WAV file
+- Play and export **Moonfall Protocol**, an original 48-bar instrumental dark-dubstep composition with intro, build, two drops, breakdown, and outro
+- Play custom loops in the browser and export four-bar WAV files
 - No account, API key, or paid music-generation credits required
 
 ## Run it
