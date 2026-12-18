@@ -7,6 +7,8 @@ A tiny browser-based music studio for making original instrumental electronic lo
 - 16-step sequencer with kick, snare, hats, sub bass, mid bass, lead, and atmosphere tracks
 - Tempo, musical key, and master volume controls
 - Generate a fresh loop, regenerate drums or melody independently, or edit every step yourself
+- Mute individual tracks
+- Save and reload patterns as portable JSON files
 - Play in the browser and export a four-bar WAV file
 - No account, API key, or paid music-generation credits required
 
