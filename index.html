@@ -55,7 +55,7 @@ if(patterns[5][s]){const f=noteFor(0,s);osc(f,t,.18,'sawtooth',style==='dark'?.1
 if(patterns[6][s]){const f=noteFor(0,s)*2;osc(f,t,.24,style==='cinematic'?'triangle':'sawtooth',.095);if(style==='neon')osc(f*2,t,.17,'sine',.035)}
 if(patterns[7][s]){const f=noteFor(0,s)*4;osc(f,t,.75,'sine',.035)}
 }
-function tick(){const bpm=Number($('tempo').value),interval=60/bpm/4;while(nextTime<audio.currentTime+.12){playStep(step,nextTime);const s=step;setTimeout(()=>highlight(s),Math.max(0,(nextTime-audio.currentTime)*1000));step=(step+1)%N;nextTime+=interval}}
+function tick(){const bpm=Number($('tempo').value),interval=60/bpm/4;while(nextTime<audio.currentTime+.12){if(songMode&&step===0){songBar++;if(songBar>=48){stop();$('status').textContent='MOONFALL PROTOCOL finished.';return;}setMoonfallBar(songBar)}playStep(step,nextTime);const s=step;setTimeout(()=>highlight(s),Math.max(0,(nextTime-audio.currentTime)*1000));step=(step+1)%N;nextTime+=interval}}
 function highlight(s){document.querySelectorAll('.step').forEach((el,i)=>el.classList.toggle('current',i%N===s));$('meter').style.width=((s+1)/N*100)+'%'}
 function start(){ensureAudio();if(playing)return;playing=true;step=0;nextTime=audio.currentTime+.05;timer=setInterval(tick,25);$('play').textContent='Ⅱ Playing';$('play').classList.add('playing');$('status').textContent='Looping. Tap steps while it plays to change the groove.'}
 function stop(){playing=false;songMode=false;songBar=-1;if(timer)clearInterval(timer);timer=null;nodes.forEach(n=>{try{n.stop()}catch(e){}});nodes=[];document.querySelectorAll('.step').forEach(el=>el.classList.remove('current'));$('play').textContent='▶ Play';$('play').classList.remove('playing');$('meter').style.width='0%'}
