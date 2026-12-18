@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Death Moon Enhancer</title>
+<style>
+:root{color-scheme:dark}body{margin:0;background:#0b1020;color:#edf2ff;font:16px system-ui;display:grid;place-items:center;min-height:100vh}
+main{width:min(680px,92vw);padding:28px;background:#151d33;border:1px solid #34415f;border-radius:20px;box-shadow:0 20px 70px #0008}
+h1{margin:0 0 8px;font-size:28px}p{color:#b9c5df;line-height:1.5}
+label{display:block;margin:20px 0 8px;font-weight:650}
+input{width:100%;padding:12px;border:1px solid #465574;border-radius:10px;background:#0d1528;color:#fff}
+button{margin-top:18px;padding:13px 18px;border:0;border-radius:10px;background:#8b5cf6;color:white;font-weight:750;font-size:15px;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}.bar{height:8px;background:#293653;border-radius:8px;overflow:hidden;margin-top:16px}.bar i{display:block;height:100%;width:0;background:#a78bfa}
+small{display:block;color:#aebbd6;margin-top:14px}
+</style>
+<main>
+<h1>🌙 Death Moon — Enhancer</h1>
+<p>Load your original <b>Death Moon.ogg</b>. This runs entirely in your browser: no account, API key, or music-generation service. It keeps your song and adds a restrained high-register melodic pluck, a soft atmospheric layer, stereo echo, and gentle peak control.</p>
+<label for="file">Choose your original song</label><input id="file" type="file" accept="audio/*">
+<button id="go" disabled>Enhance &amp; download WAV</button>
+<div class="bar"><i id="progress"></i></div><small id="status">Choose the song to begin. Your audio stays on your device.</small>
+</main>
+<script>
+const file=document.querySelector('#file'),go=document.querySelector('#go'),status=document.querySelector('#status'),progress=document.querySelector('#progress');
+let selected;
+file.onchange=()=>{selected=file.files[0];go.disabled=!selected;status.textContent=selected?'Ready: '+selected.name:'Choose an audio file.'};
+function wavBlob(buffer){
+ const channels=buffer.numberOfChannels,frames=buffer.length,rate=buffer.sampleRate;
+ const bytes=44+frames*channels*2,ab=new ArrayBuffer(bytes),v=new DataView(ab);
+ const str=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+ str(0,'RIFF');v.setUint32(4,bytes-8,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,channels,true);v.setUint32(24,rate,true);v.setUint32(28,rate*channels*2,true);v.setUint16(32,channels*2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,bytes-44,true);
+ let o=44;for(let i=0;i<frames;i++)for(let c=0;c<channels;c++){let x=Math.max(-1,Math.min(1,buffer.getChannelData(c)[i]));v.setInt16(o,x<0?x*32768:x*32767,true);o+=2}
+ return new Blob([ab],{type:'audio/wav'});
+}
+go.onclick=async()=>{
+ if(!selected)return;go.disabled=true;status.textContent='Decoding and enhancing…';progress.style.width='12%';
+ try{
+  const AC=window.AudioContext||window.webkitAudioContext,ctx=new AC();
+  const decoded=await ctx.decodeAudioData(await selected.arrayBuffer());
+  const sr=decoded.sampleRate,channels=Math.max(2,decoded.numberOfChannels),duration=decoded.duration;
+  const off=new OfflineAudioContext(channels,Math.ceil((duration+1)*sr),sr);
+  const source=off.createBufferSource();source.buffer=decoded;
+  const hp=off.createBiquadFilter();hp.type='highpass';hp.frequency.value=24;hp.Q.value=.55;
+  const comp=off.createDynamicsCompressor();comp.threshold.value=-8;comp.knee.value=8;comp.ratio.value=1.5;comp.attack.value=.008;comp.release.value=.18;
+  const master=off.createGain();master.gain.value=.96;
+  source.connect(hp).connect(comp).connect(master).connect(off.destination);source.start(0);
+  // G# minor / E / C# harmonic color, deliberately sparse so the original stays in front.
+  const notes=[415.30,554.37,622.25,830.61,622.25,554.37,466.16,554.37,415.30,554.37,698.46,830.61,698.46,622.25,554.37,466.16];
+  const beat=60/140,step=beat/2;
+  for(let k=0,t=0;t<duration;t+=step,k++){
+   if(k%8===3||k%8===7)continue;
+   const f=notes[k%notes.length],start=t;
+   for(let c=0;c<2;c++){
+    const osc=off.createOscillator(),harm=off.createOscillator(),gain=off.createGain(),pan=off.createStereoPanner();
+    osc.type='sine';osc.frequency.value=f;harm.type='triangle';harm.frequency.value=f*2.01;
+    gain.gain.setValueAtTime(.0001,start);gain.gain.linearRampToValueAtTime(k%4===0?.018:.013,start+.012);gain.gain.exponentialRampToValueAtTime(.0001,start+.36);
+    pan.pan.value=(k%2?0.48:-0.48)*(c===0?1:-1);
+    osc.connect(gain);harm.connect(gain);gain.connect(pan).connect(master);
+    osc.start(start);harm.start(start);osc.stop(start+.38);harm.stop(start+.38);
+   }
+  }
+  // Quiet, slow chord bed underneath the original.
+  const chords=[[207.65,246.94,311.13],[164.81,207.65,246.94],[138.59,164.81,207.65],[155.56,196,233.08]];
+  const bar=beat*8;
+  for(let j=0,t=0;t<duration;t+=bar,j++){
+   const end=Math.min(duration,t+bar);
+   for(const f of chords[j%4]){
+    const osc=off.createOscillator(),g=off.createGain(),filter=off.createBiquadFilter();
+    osc.type='sine';osc.frequency.value=f;filter.type='lowpass';filter.frequency.value=900;
+    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.0035,t+1.2);g.gain.setValueAtTime(.0035,Math.max(t+1.21,end-1));g.gain.linearRampToValueAtTime(.0001,end);
+    osc.connect(filter).connect(g).connect(master);osc.start(t);osc.stop(end+.02);
+   }
+  }
+  progress.style.width='35%';status.textContent='Rendering the enhanced mix…';
+  const rendered=await off.startRendering();progress.style.width='85%';
+  const blob=wavBlob(rendered),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='Death-Moon-Enhanced.wav';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  await ctx.close();progress.style.width='100%';status.textContent='Finished! Your enhanced WAV has been downloaded.';
+ }catch(e){console.error(e);status.textContent='Could not process this file in this browser. Try Chrome with the original audio file.'}
+ finally{go.disabled=false}
+};
+</script></html>
